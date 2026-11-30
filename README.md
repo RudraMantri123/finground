@@ -241,6 +241,7 @@ make serve                      # http://localhost:8000  (demo UI + POST /query)
 
 # Evaluate (needs at least one LLM: a hosted key, or local Ollama):
 python scripts/make_gold_set.py         # (already committed; regenerate if edited)
+python scripts/check_gold_draft.py      # validate the 130-item draft expansion + write the review sheet
 python scripts/make_human_labels.py     # (already committed)
 make benchmark                          # -> results/results.csv
 make charts                             # -> results/charts/*.png
@@ -386,7 +387,9 @@ but, unless `FINGROUND_TRACE_PROMPTS=1`, still not written to the JSONL files.
 
 - **Small sample.** 20 gold questions and 13 human labels demonstrate the protocol;
   they are not a statistically powerful benchmark. Kappa on 13 items has wide
-  confidence intervals. Scale both before drawing strong conclusions.
+  confidence intervals. Scale both before drawing strong conclusions. A 130-item
+  draft expansion (100 answerable, 30 traps) is committed in
+  `results/gold_set_draft.jsonl` and enters the gold set only after human review.
 - **Single-annotator seed labels.** The human labels are author-adjudicated. Real
   validation needs multiple independent annotators and inter-annotator agreement.
 - **Judge bias & self-judging.** An LLM judge shares blind spots with the models it
@@ -420,10 +423,10 @@ but, unless `FINGROUND_TRACE_PROMPTS=1`, still not written to the JSONL files.
   calibrated classifier over retrieval features rather than a single cosine
   threshold.
 - **Evaluation:** a judge ensemble with majority vote and disagreement routing to
-  humans; per-category and per-section slices; bootstrap confidence intervals on
-  every metric; track judge drift over time.
-- **Data:** incremental EDGAR ingestion (only new filings), 10-Q coverage, table- and
-  XBRL-aware chunking so numeric facts keep their row/column context.
+  humans; per-category and per-section slices; track judge drift over time
+  (bootstrap CIs and CI regression gates are already in place).
+- **Data:** incremental EDGAR ingestion (only new filings), 10-Q coverage, and
+  XBRL-aware chunking on top of the existing table-aware ingest.
 - **Serving:** async workers, per-tenant rate limits, and an answer cache keyed by
   (question, index version) with provenance-stable invalidation.
 
@@ -432,11 +435,15 @@ but, unless `FINGROUND_TRACE_PROMPTS=1`, still not written to the JSONL files.
 ## Repository layout
 
 ```
-src/finground/       ingest · index · retrieve · answer · llm · serve · tracing · dashboard · eval/
-scripts/             run_ingest · run_index · run_benchmark · make_charts · make_gold_set · make_human_labels · update_readme · make_dashboard · recompute_results
-results/             results.csv · charts/ · judge_validation.json · gold_set.jsonl · human_labels/
+src/finground/       ingest · index · retrieve · answer · citations · prompts · llm · serve · tracing · dashboard · eval/
+scripts/             run_ingest · run_index · run_benchmark · eval_retrieval · eval_faithfulness · make_retrieval_fixture
+                     make_gold_set · check_gold_draft · make_human_labels · make_charts · make_dashboard · update_readme · recompute_results
+results/             results.csv · charts/ · judge_validation.json · gold_set.jsonl · gold_set_draft.jsonl · human_labels/
+                     retrieval_thresholds.json · faithfulness_thresholds.json · faithfulness/ (pinned judged answers)
+deploy/langfuse/     docker-compose for self-hosted Langfuse
+docs/                retrieval_eval.md · faithfulness_gate.md · img/
 demo/                static grounded-QA page hitting /query
-tests/               chunking · retrieval provenance · metric math · answering (33 tests)
+tests/               148 tests: chunking, tables, retrieval, metrics, answering, LLM adapters, tracing, Langfuse, gates
 ```
 
 ## License
