@@ -269,18 +269,23 @@ may contain `/` or `:`. Each provider is enabled by its key in `.env` (see
 `.env.example` for signup links); providers without a key are skipped. Besides
 `openai`, `cohere` and the other existing adapters, these are supported:
 
-| Provider | Key variable | Example spec |
-|---|---|---|
-| `mistral` | `MISTRAL_API_KEY` | `mistral:mistral-small-latest` |
-| `gemini` | `GEMINI_API_KEY` | `gemini:gemini-2.5-flash` |
-| `groq` | `GROQ_API_KEY` | `groq:llama-3.3-70b-versatile` |
-| `cerebras` | `CEREBRAS_API_KEY` | `cerebras:llama-3.3-70b` |
-| `openrouter` | `OPENROUTER_API_KEY` | `openrouter:meta-llama/llama-3.3-70b-instruct:free` |
-| `github` (GitHub Models) | `GITHUB_TOKEN` | `github:openai/gpt-4.1-mini` |
+| Provider | Key variable | Example spec | Live-tested (Nov 2026) |
+|---|---|---|---|
+| `mistral` | `MISTRAL_API_KEY` | `mistral:open-mistral-nemo` | yes: `open-mistral-nemo` and `ministral-8b` on the free tier (the free tier allowed 0 requests/min for `mistral-small` / `-medium`) |
+| `gemini` | `GEMINI_API_KEY` | `gemini:gemini-2.5-flash` | no (unit tests only) |
+| `groq` | `GROQ_API_KEY` | `groq:llama-3.3-70b-versatile` | no (unit tests only) |
+| `cerebras` | `CEREBRAS_API_KEY` | `cerebras:llama-3.3-70b` | no (unit tests only) |
+| `openrouter` | `OPENROUTER_API_KEY` | `openrouter:meta-llama/llama-3.3-70b-instruct:free` | no (unit tests only) |
+| `github` (GitHub Models) | `GITHUB_TOKEN` | `github:openai/gpt-4.1-mini` | no: requests returned a placeholder reply, not a model answer |
+
+"Unit tests only" means the request/response handling is covered by mocked tests
+but no live call was made from this setup. The committed leaderboard was run with
+local Ollama models; Cohere (`command-r7b-12-2024`, `command-a-03-2025`) is also
+live-tested.
 
 ```bash
-.venv/bin/python scripts/run_benchmark.py --models groq:llama-3.3-70b-versatile \
-    --judge gemini:gemini-2.5-flash --limit 20
+.venv/bin/python scripts/run_benchmark.py --models mistral:open-mistral-nemo \
+    --judge cohere:command-a-03-2025 --limit 20
 ```
 
 All six share one OpenAI-compatible adapter (`OPENAI_COMPATIBLE` in
