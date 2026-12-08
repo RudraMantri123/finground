@@ -1,8 +1,6 @@
 # FinGround
 
 [![CI](https://github.com/RudraMantri123/finground/actions/workflows/ci.yml/badge.svg)](https://github.com/RudraMantri123/finground/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 **Faithfulness-first Financial RAG over SEC filings — a system that grounds every
 answer in cited evidence, abstains when the filings can't support one, and a
@@ -44,36 +42,12 @@ evaluation harness scores four dimensions including an explicit, human-validated
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Ingest
-        A[SEC EDGAR<br/>10-K filings] --> B[HTML → text<br/>Item sectioning]
-        B --> C[Token chunking<br/>+ provenance]
-    end
-    subgraph Index
-        C --> D[BM25<br/>sparse]
-        C --> E[FAISS + BGE<br/>dense]
-    end
-    subgraph Answer
-        Q[Question] --> R[Hybrid retrieve<br/>RRF fusion]
-        D --> R
-        E --> R
-        R --> F[Company filter<br/>+ cross-encoder rerank]
-        F --> G{Evidence<br/>strong enough?}
-        G -- no --> X[Abstain:<br/>Not answerable]
-        G -- yes --> L[LLM answerer<br/>cite-only prompt]
-        L --> Y[Cited answer<br/>+ provenance]
-        L -.-> X
-    end
-    subgraph Evaluate
-        Y --> J[LLM-as-judge]
-        X --> M[Refusal<br/>calibration]
-        J --> M2[Correctness ·<br/>Citation accuracy ·<br/>Faithfulness]
-        J -. validated vs .- H[Human labels<br/>Cohen's κ]
-    end
-```
+1. **Ingest:** SEC EDGAR 10-K filings are converted to text, split by Item, and chunked with provenance.
+2. **Index:** BM25 (sparse) and FAISS + BGE (dense).
+3. **Retrieve:** hybrid search fused with RRF, then a company filter and a cross-encoder rerank.
+4. **Answer or refuse:** an evidence gate abstains when retrieval is weak; otherwise the LLM answers from the excerpts only, with citations.
+5. **Evaluate:** an LLM judge scores correctness, citation accuracy and faithfulness; refusals are scored for calibration; the judge is validated against human labels.
 
-**Pipeline:** ingest → hybrid retrieve → filter/rerank → cite-or-refuse → evaluate.
 When the query names a corpus company, retrieval prefers that filer's chunks (an
 Apple question is never answered with — or cited to — another company's filing);
 a cross-encoder (`ms-marco-MiniLM`) then reranks the fused pool for precision,
@@ -120,10 +94,7 @@ Only models that actually ran are listed — numbers are never invented. The
 Brackets: bootstrap 95% CI (1,000 seeded resamples over questions). Cite coverage: share of answers where every sentence carries a valid `[C#]`. Failure: (exceptions + answers with any judge-unsupported claim) / n. Latency: LLM generation time, p50 / p95.
 <!-- RESULTS_TABLE_END -->
 
-**Charts** (`results/charts/`, regenerate with `make charts`):
-
-![Quality by model](results/charts/quality_by_model.png)
-![Hallucination rate by model](results/charts/hallucination_by_model.png)
+The same numbers as charts: `results/charts/` (regenerate with `make charts`).
 
 **Judge validation** — the whole benchmark is only as trustworthy as its judge, so
 we measure judge-vs-human agreement on the committed human labels:
@@ -356,11 +327,9 @@ docker compose -f deploy/langfuse/docker-compose.yml stop      # stop (keeps dat
 docker compose -f deploy/langfuse/docker-compose.yml down -v   # remove containers + data
 ```
 
-![Langfuse trace list: 14 FinGround queries, answered, refused and failed](docs/img/langfuse-traces.png)
-
 ![One trace: retrieval stages with latencies, the evidence gate, and the generation with cost and tokens](docs/img/langfuse-trace-detail.png)
 
-*Self-hosted Langfuse on a laptop: 14 live API queries (Cohere Command R7B) - answered, refused by the model, refused by the evidence gate, and forced errors. Right: one answered query, 5.1 s end to end, of which retrieval 0.35 s and generation 4.76 s ($0.000237).*
+*Self-hosted Langfuse on a laptop, live API queries on Cohere Command R7B. One answered query: 5.1 s end to end, of which retrieval 0.35 s and generation 4.76 s ($0.000237).*
 
 Each request becomes one Langfuse trace whose id **is** the `X-Trace-Id` header, so
 a bad answer reported by a user opens directly in Langfuse. Observations are nested
