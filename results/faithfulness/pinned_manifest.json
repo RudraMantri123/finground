@@ -20,14 +20,20 @@
     "company_filter": true,
     "use_reranker": true,
     "rerank_pool": 24,
-    "min_dense_sim": 0.4
+    "min_dense_sim": 0.52
   },
   "embed_model": "BAAI/bge-base-en-v1.5",
   "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "corpus": "fixture",
   "fixture_sha256": "51545889198dc2c7fd01380b809a18e2fbde806097deecd7467d8ac0930ef230",
   "gold_set_sha256": "4be19b788209e9549fd15ca1ebcc18e9e215c462f85613f4d26c11fa0c9e995a",
-  "created_at": "2026-11-23T06:32:30Z",
+  "code": {
+    "answer.py": "e717310c7b731d3b403d52225caa030d82b356170fb6841fe10daaa7008689ce",
+    "citations.py": "a952f0597ec94acfa8788a9c2a387ecc7beae24490f80cac62b419125ecb5d08",
+    "eval/judge.py": "494100c0639653b338e23bd61586b9a7339265ff7730738baf9e60a283790f93",
+    "retrieve.py": "454805ff286756ff1e41b99018711255f59b3b340b6e2c1a37342394d7c536e9"
+  },
+  "created_at": "2026-12-09T05:38:26Z",
   "n_items": 20,
   "note": "Fingerprint of everything that produced pinned_run.jsonl. scripts/eval_faithfulness.py fails CI when the code no longer matches it."
 }

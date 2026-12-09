@@ -1,0 +1,31 @@
+{
+  "threshold": 0.52,
+  "question_sets": [
+    "gold_set.jsonl",
+    "gold_set_draft.jsonl"
+  ],
+  "note": "Draft-set questions are machine-drafted and not yet human-reviewed.",
+  "answerable": {
+    "n": 115,
+    "min": 0.571,
+    "median": 0.698,
+    "max": 0.806,
+    "gate_fired": 0
+  },
+  "in_domain_traps": {
+    "n": 35,
+    "min": 0.559,
+    "median": 0.661,
+    "max": 0.752,
+    "gate_fired": 0
+  },
+  "off_topic": {
+    "n": 20,
+    "min": 0.299,
+    "median": 0.428,
+    "max": 0.484,
+    "gate_fired": 20
+  },
+  "auc_answerable_vs_in_domain_traps": 0.661,
+  "auc_answerable_vs_off_topic": 1.0
+}

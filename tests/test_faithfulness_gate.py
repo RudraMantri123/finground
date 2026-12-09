@@ -231,9 +231,9 @@ def test_mutation_cite_a_chunk_that_was_not_retrieved_is_caught():
     r["answer"] = r["answer"].replace(f"[{first}", "[C99", 1)
     problems = gate_problems(rows)
     assert any(p.startswith("invalid_citations:") for p in problems), problems
-    assert any("citation_validity" in p for p in problems) or any(
-        "C99" in p for p in problems
-    ), problems
+    assert any("citation_validity" in p for p in problems) or any("C99" in p for p in problems), (
+        problems
+    )
 
 
 def test_mutation_change_a_number_to_one_not_in_the_chunk_is_caught():
@@ -402,3 +402,12 @@ def test_gate_module_imports_without_heavy_dependencies():
     )
     script = str(Path(cli.__file__))
     assert subprocess.run([sys.executable, "-c", code, script]).returncode == 0
+
+
+def test_changed_answering_code_makes_the_pinned_run_stale(tmp_path):
+    """Editing how answers are built must force a re-run, not pass on old answers."""
+    edited = tmp_path / "answer.py"
+    edited.write_text(F.GATE_CODE["answer.py"].read_text(encoding="utf-8") + "\n# changed\n")
+    current = current_fingerprint(code_paths={**F.GATE_CODE, "answer.py": edited})
+    problems = staleness_problems(_manifest(), current)
+    assert any("STALE answering / judging code" in p and "answer.py" in p for p in problems)

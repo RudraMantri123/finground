@@ -21,7 +21,16 @@ evaluation harness scores four dimensions including an explicit, human-validated
 - Three free **"finance-specialized" models losing to their general base model** on
   every grounding metric; one of them never refuses an unanswerable question.
 - A judge whose **faithfulness verdicts agree with humans at κ = 0.84** — and whose
-  correctness verdicts (κ = 0.49) are honestly flagged as the weak link.
+  correctness verdicts (κ = 0.49) are honestly flagged as the weak link. That is
+  measured on 13 hand-written examples labelled by one person, the author.
+
+**What it does not show yet.** Grounded is not the same as right: the best
+configuration is faithful on every judged claim and still **correct on only about
+half to two thirds of 15 answerable questions** (0.47 for the best local model,
+0.53 and 0.67 on two runs of the hosted gate model). The 20-question gold set
+contains no question about a financial figure, a comparison between companies or
+a change between years; a 130-question draft that adds those is committed but not
+yet human-reviewed. See [Limitations](#limitations).
 
 ---
 
@@ -45,16 +54,24 @@ evaluation harness scores four dimensions including an explicit, human-validated
 1. **Ingest:** SEC EDGAR 10-K filings are converted to text, split by Item, and chunked with provenance.
 2. **Index:** BM25 (sparse) and FAISS + BGE (dense).
 3. **Retrieve:** hybrid search fused with RRF, then a company filter and a cross-encoder rerank.
-4. **Answer or refuse:** an evidence gate abstains when retrieval is weak; otherwise the LLM answers from the excerpts only, with citations.
+4. **Answer or refuse:** an evidence gate refuses off-topic questions without an LLM call; otherwise the LLM answers from the excerpts only, with citations, or refuses when they do not support an answer.
 5. **Evaluate:** an LLM judge scores correctness, citation accuracy and faithfulness; refusals are scored for calibration; the judge is validated against human labels.
 
 When the query names a corpus company, retrieval prefers that filer's chunks (an
 Apple question is never answered with — or cited to — another company's filing);
 a cross-encoder (`ms-marco-MiniLM`) then reranks the fused pool for precision,
-degrading gracefully to RRF order when the model can't be downloaded. The evidence
-gate (dense cosine below threshold ⇒ abstain) short-circuits weak questions before
-spending a token, and the answerer is separately instructed to abstain when the
-excerpts don't support an answer.
+degrading gracefully to RRF order when the model can't be downloaded.
+
+Refusal has two layers, and they do different jobs. The **evidence gate** (best
+dense cosine below 0.52 ⇒ refuse, no LLM call) only catches questions unrelated
+to the filings: it fires on 20 of 20 off-topic questions and on 0 of 115
+answerable ones. It does **not** catch in-domain questions the filings cannot
+answer ("What was JPMorgan's closing share price on March 15?"): those retrieve
+passages as similar as answerable questions do (AUC 0.66 on 35 traps; the
+reranker's score is no better at 0.68), so the gate fires on none of them. Every
+refusal of an in-domain trap comes from the **model**, which is instructed to
+abstain when the excerpts don't support an answer. Reproduce with
+`python scripts/eval_evidence_gate.py` (`results/evidence_gate.json`).
 
 ---
 
@@ -181,6 +198,26 @@ every push against a committed fixture corpus and fails if any metric drops belo
 leaderboard above measures *generation on the full corpus*. Details and current
 numbers: [docs/retrieval_eval.md](docs/retrieval_eval.md).
 
+Whether hybrid search and reranking earn their place depends on which questions
+you ask. On the 15 reviewed gold questions (full corpus) they do not: BM25 alone
+reaches recall@10 of 0.81, hybrid + rerank 0.80. On the 100 answerable questions
+of the unreviewed draft set, which adds figures and cross-company questions, they
+do (`results/retrieval_eval_full_draft.csv`):
+
+| Config | Recall@5 | Recall@8 | Recall@10 | MRR@10 |
+|---|---|---|---|---|
+| BM25 | 0.550 | 0.635 | 0.655 | 0.411 |
+| Dense | 0.510 | 0.675 | 0.735 | 0.437 |
+| Hybrid RRF | 0.620 | 0.680 | 0.745 | 0.489 |
+| Hybrid + rerank | 0.690 | 0.765 | 0.805 | 0.524 |
+
+Hybrid + rerank beats BM25 and dense with 95% intervals that exclude zero; its
+lead over hybrid RRF alone (recall@5 +0.07, interval −0.005 to +0.15) is not
+established. The draft's evidence labels are machine-drafted, so read this as
+provisional. Either way the model sees the top 8 passages, and those contain the
+evidence for only about three quarters of questions: retrieval, not generation,
+caps correctness.
+
 **Faithfulness gate (CI).** `scripts/eval_faithfulness.py` checks a committed,
 judged answer set (`results/faithfulness/`, generated over the same fixture
 corpus) on every push, with no LLM: every `[C#]` must name a retrieved chunk,
@@ -189,9 +226,14 @@ normalising `$`, commas, million/billion, `%`, parenthesised negatives), trap
 questions must be refused and answerable ones answered. It also gates the
 committed judge scores (faithfulness, hallucination, citation accuracy) and fails
 as **stale** when a prompt (id or file contents), the gate's models, the retrieval
-config, the fixture or the gold set changes without re-running and committing the
-judged eval. With a `COHERE_API_KEY` secret, a live job re-generates and re-judges
-on `main`. Details: [docs/faithfulness_gate.md](docs/faithfulness_gate.md).
+config, the fixture, the gold set, or the answering and judging code (`answer.py`,
+`citations.py`, `retrieve.py`, `eval/judge.py`, by file hash) changes without
+re-running and committing the judged eval. What this gate proves is narrow: the
+committed answers still pass, and they were produced by the code as it stands. It
+does not re-answer anything on a push. A live job that does re-generate and
+re-judge on `main` exists but needs a `COHERE_API_KEY` repository secret, which is
+not set on this repo, so it currently skips. The gate's answerer and judge are the
+same Cohere model, which is the self-judging weakness described under Limitations. Details: [docs/faithfulness_gate.md](docs/faithfulness_gate.md).
 
 ---
 
@@ -209,6 +251,8 @@ make index                      # BM25 + FAISS/BGE indexes
 
 # Try it:
 make serve                      # http://localhost:8000  (demo UI + POST /query)
+# The default answer model is openai:gpt-4o-mini; without OPENAI_API_KEY set
+# FINGROUND_ANSWER_MODEL (e.g. ollama:llama3) or the first query returns 503.
 
 # Evaluate (needs at least one LLM: a hosted key, or local Ollama):
 python scripts/make_gold_set.py         # (already committed; regenerate if edited)
@@ -361,6 +405,21 @@ but, unless `FINGROUND_TRACE_PROMPTS=1`, still not written to the JSONL files.
   `results/gold_set_draft.jsonl` and enters the gold set only after human review.
 - **Single-annotator seed labels.** The human labels are author-adjudicated. Real
   validation needs multiple independent annotators and inter-annotator agreement.
+- **No numeric or comparative questions in the reviewed gold set.** All 15
+  answerable questions ask what one named company says about one topic, and the 5
+  traps are far-fetched. Figures, cross-company comparisons, year-over-year changes
+  and near-miss traps exist only in the unreviewed draft. Every question names its
+  company, so the company filter always applies and is never tested on a question
+  that leaves the company out. The numeric-grounding check has 4 figures to check.
+- **Correctness is low and noisy.** About half to two thirds of answerable
+  questions are judged correct, on 15 questions where one flipped answer moves the
+  score by 7 points; two runs of the same hosted model gave 0.53 and 0.67.
+- **Slow.** Local answers take tens of seconds at the median; nothing here shows
+  interactive latency.
+- **API hardening is minimal.** `/query` and `/dashboard` are open unless
+  `FINGROUND_API_KEY` is set (then they need an `X-API-Key` header). Callers may
+  only request the default model or one listed in `FINGROUND_ALLOWED_MODELS`.
+  There is no rate limit; do not expose it to the internet as is.
 - **Judge bias & self-judging.** An LLM judge shares blind spots with the models it
   scores; using the *same* local model as answerer and judge (as in the committed
   llama3 row) is the weakest configuration and is disclosed as such. When comparing
@@ -412,7 +471,7 @@ results/             results.csv · charts/ · judge_validation.json · gold_set
 deploy/langfuse/     docker-compose for self-hosted Langfuse
 docs/                retrieval_eval.md · faithfulness_gate.md · img/
 demo/                static grounded-QA page hitting /query
-tests/               148 tests: chunking, tables, retrieval, metrics, answering, LLM adapters, tracing, Langfuse, gates
+tests/               156 tests: chunking, tables, retrieval, metrics, answering, LLM adapters, tracing, Langfuse, gates
 ```
 
 ## License

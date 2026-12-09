@@ -124,6 +124,7 @@ _COMPANY_ALIASES = {"google": "GOOGL", "aws": "AMZN", "coke": "KO"}
 def _company_terms(chunks: list[dict]) -> dict[str, str]:
     """Build {lowercase term -> ticker} from the indexed chunks themselves."""
     terms: dict[str, str] = dict(_COMPANY_ALIASES)
+    first_words: dict[str, set[str]] = {}
     for c in chunks:
         ticker = c.get("ticker", "")
         name = c.get("company", "")
@@ -133,7 +134,13 @@ def _company_terms(chunks: list[dict]) -> dict[str, str]:
         # First meaningful word of the company name ("Apple Inc." -> "apple").
         words = [w for w in re.findall(r"[a-z0-9-]+", name.lower()) if w != "the"]
         if words:
-            terms[words[0]] = ticker
+            first_words.setdefault(words[0], set()).add(ticker)
+    # A first word shared by two filers ("American Express", "American
+    # Airlines") names neither: filtering on it would send one company's
+    # question to the other's filing, so it is left out.
+    for word, tickers in first_words.items():
+        if len(tickers) == 1:
+            terms.setdefault(word, next(iter(tickers)))
     return terms
 
 

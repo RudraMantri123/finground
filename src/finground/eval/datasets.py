@@ -16,6 +16,7 @@ Two sources feed the harness:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -50,6 +51,9 @@ class GoldItem:
         return d
 
 
+_GOLD_FIELDS = {f.name for f in dataclasses.fields(GoldItem)}
+
+
 def load_gold_set(path: Path | None = None) -> list[GoldItem]:
     """Load the FinGround gold set from JSONL."""
     path = path or GOLD_PATH
@@ -60,7 +64,10 @@ def load_gold_set(path: Path | None = None) -> list[GoldItem]:
         for line in fh:
             line = line.strip()
             if line:
-                items.append(GoldItem(**json.loads(line)))
+                row = json.loads(line)
+                # Draft sets carry review bookkeeping (status, difficulty) that
+                # is not part of an item; ignore keys GoldItem does not define.
+                items.append(GoldItem(**{k: v for k, v in row.items() if k in _GOLD_FIELDS}))
     return items
 
 

@@ -163,3 +163,12 @@ def test_model_refusal_is_detected(monkeypatch):
     ans = answer_question("Something the excerpts don't cover", model="openai:gpt-4o-mini")
     assert ans.abstained
     assert ans.citations == []
+
+
+def test_cited_answer_opening_with_a_refusal_phrase_is_not_an_abstention():
+    from finground.citations import REFUSAL, is_refusal
+
+    assert is_refusal(REFUSAL)
+    assert is_refusal("The provided excerpts do not mention a cryptocurrency token.")
+    assert is_refusal(f"{REFUSAL} [C1]")  # the canonical sentence always counts
+    assert not is_refusal("Not applicable to the Company's operations in that region [C2].")

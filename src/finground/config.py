@@ -95,10 +95,14 @@ class Retrieval:
     # Cross-encoder reranking of the fused pool (precision boost, CPU-friendly).
     use_reranker: bool = True
     rerank_pool: int = 24  # fused candidates fed to the cross-encoder
-    # Best dense cosine similarity below which retrieved evidence is considered
-    # too weak to answer from — the answerer hard-gates to a refusal. BGE
-    # relevant passages typically score ~0.5-0.75; noise sits well below this.
-    min_dense_sim: float = 0.40
+    # Best dense cosine similarity below which the question is treated as
+    # off-topic and refused without an LLM call. Calibrated with
+    # scripts/eval_evidence_gate.py: questions unrelated to the filings peak
+    # below 0.48 and answerable ones never fall below 0.57, so 0.52 sits
+    # between them. It does NOT catch in-domain questions the filings cannot
+    # answer: those score like answerable ones (AUC ~0.66) and are refused by
+    # the model, not by this gate.
+    min_dense_sim: float = 0.52
 
 
 @dataclass(frozen=True)

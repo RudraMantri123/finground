@@ -203,3 +203,16 @@ def test_explicit_indexes_bypass_disk_cache(tiny_index, monkeypatch):
     monkeypatch.setattr(R, "load_indexes", lambda force=False: pytest.fail("touched disk"))
     results = retrieve("apple supply chain", top_k=2, indexes=tiny_index)
     assert len(results) == 2
+
+
+def test_company_word_shared_by_two_filers_selects_neither():
+    from finground.retrieve import detect_tickers
+
+    chunks = [
+        {"ticker": "AXP", "company": "American Express Co"},
+        {"ticker": "AAL", "company": "American Airlines Group Inc."},
+        {"ticker": "AAPL", "company": "Apple Inc."},
+    ]
+    assert detect_tickers("What does American say about fuel costs?", chunks) == set()
+    assert detect_tickers("What does AAL say about fuel costs?", chunks) == {"AAL"}
+    assert detect_tickers("What does Apple say about tariffs?", chunks) == {"AAPL"}

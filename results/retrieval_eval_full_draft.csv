@@ -1,0 +1,5 @@
+corpus,config,n_questions,recall@1,recall@3,recall@5,recall@8,recall@10,mrr@10,ndcg@10
+full,bm25,100,0.23,0.435,0.55,0.635,0.655,0.4115,0.4577
+full,dense,100,0.295,0.44,0.51,0.675,0.735,0.437,0.4999
+full,hybrid_rrf,100,0.32,0.515,0.62,0.68,0.745,0.4887,0.5359
+full,hybrid_rerank,100,0.325,0.555,0.69,0.765,0.805,0.5238,0.5811

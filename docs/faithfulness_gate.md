@@ -9,7 +9,7 @@ is built in three layers, each honest about what it can see:
 | Layer | Runs | Needs | Catches |
 |---|---|---|---|
 | 1. Deterministic checks on the pinned answer set | every push / PR (`faithfulness-gate` job) | nothing (no LLM, no torch) | invalid `[C#]`, uncited claims, figures not in the cited chunk, answered trap questions, refusals of answerable questions |
-| 2. Judged-score thresholds + staleness | every push / PR (same job) | nothing | a worse judged run being committed; prompt / model / retrieval / corpus / gold-set changes that were not re-evaluated |
+| 2. Judged-score thresholds + staleness | every push / PR (same job) | nothing | a worse judged run being committed; prompt / model / retrieval / corpus / gold-set / answering-code changes that were not re-evaluated |
 | 3. Live regenerate + judge | push to `main`, manual dispatch, only if a `COHERE_API_KEY` secret exists (`faithfulness-live` job) | Cohere key, embedding + reranker models | the shipped pipeline actually producing less faithful answers today |
 
 ## The pinned answer set

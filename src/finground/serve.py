@@ -10,9 +10,11 @@ user-reported bad answer can be looked up in the dashboard.
 
 from __future__ import annotations
 
+import hmac
+import os
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -42,8 +44,43 @@ def health() -> dict:
     }
 
 
+def _api_key() -> str:
+    """Shared secret for /query and /dashboard; empty means no check (local use)."""
+    return os.environ.get("FINGROUND_API_KEY", "")
+
+
+def _authorised(sent: str | None) -> bool:
+    key = _api_key()
+    return not key or hmac.compare_digest(sent or "", key)
+
+
+def allowed_models() -> set[str]:
+    """Models a caller may request: the default, plus FINGROUND_ALLOWED_MODELS.
+
+    Without this a caller could name any provider's most expensive model and
+    spend the operator's key on it.
+    """
+    extra = os.environ.get("FINGROUND_ALLOWED_MODELS", "")
+    return {CONFIG.models.answer, *(m.strip() for m in extra.split(",") if m.strip())}
+
+
+_UNAUTHORISED = JSONResponse(
+    status_code=401, content={"error": "Missing or wrong X-API-Key header."}
+)
+
+
 @app.post("/query")
-def query(req: QueryRequest) -> JSONResponse:
+def query(req: QueryRequest, x_api_key: str | None = Header(default=None)) -> JSONResponse:
+    if not _authorised(x_api_key):
+        return _UNAUTHORISED
+    if req.model and req.model not in allowed_models():
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": f"Model {req.model!r} is not allowed here. "
+                f"Allowed: {sorted(allowed_models())} (set FINGROUND_ALLOWED_MODELS to add more)."
+            },
+        )
     model = req.model or CONFIG.models.answer
     with tracing.trace("query", source="api", question=req.question, model=model) as tr:
         headers = {"X-Trace-Id": tr.trace_id} if tr is not None else None
@@ -65,9 +102,14 @@ def query(req: QueryRequest) -> JSONResponse:
         return JSONResponse(content=ans.to_json(), headers=headers)
 
 
-@app.get("/dashboard")
-def dashboard() -> HTMLResponse:
-    """Observability report, rebuilt from traces/ and results/ on each request."""
+@app.get("/dashboard", response_model=None)
+def dashboard(x_api_key: str | None = Header(default=None)) -> HTMLResponse | JSONResponse:
+    """Observability report, rebuilt from traces/ and results/ on each request.
+
+    It lists every traced question, so it sits behind the same key as /query.
+    """
+    if not _authorised(x_api_key):
+        return _UNAUTHORISED
     from .dashboard import build_dashboard
 
     return HTMLResponse(build_dashboard())

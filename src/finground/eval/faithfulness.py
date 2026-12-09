@@ -85,6 +85,16 @@ VIOLATION_KINDS = (
 )
 
 
+# Source files whose behaviour the pinned answers and judgments depend on.
+_PKG = Path(__file__).resolve().parents[1]
+GATE_CODE: dict[str, Path] = {
+    "answer.py": _PKG / "answer.py",
+    "citations.py": _PKG / "citations.py",
+    "retrieve.py": _PKG / "retrieve.py",
+    "eval/judge.py": _PKG / "eval" / "judge.py",
+}
+
+
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -356,12 +366,19 @@ def current_fingerprint(
     judge_version: str | None = None,
     gold_path: Path | None = None,
     fixture_path: Path | None = None,
+    code_paths: dict[str, Path] | None = None,
 ) -> dict:
     """Everything that determines the pinned answers and their judgments.
 
     Prompt files are hashed, not just versioned: an in-place edit of
     ``answer.v1.toml`` changes the behaviour without changing the id.
+
+    The modules that turn a question into an answer and a judgment are hashed
+    too. Without that, a change to how answers are built or refusals detected
+    passed the gate untouched, because the gate would re-check the old
+    committed answers and find them as good as before.
     """
+    code_paths = code_paths or GATE_CODE
     prompts_dir = prompts_dir or CONFIG.paths.prompts
     answer_version = answer_version or CONFIG.prompts.answer_version
     judge_version = judge_version or CONFIG.prompts.judge_version
@@ -388,6 +405,10 @@ def current_fingerprint(
         "corpus": "fixture",
         "fixture_sha256": sha256_file(fixture_path) if fixture_path.exists() else None,
         "gold_set_sha256": sha256_file(gold_path) if gold_path.exists() else None,
+        "code": {
+            name: (sha256_file(path) if path.exists() else None)
+            for name, path in sorted(code_paths.items())
+        },
     }
 
 
@@ -404,6 +425,7 @@ _FINGERPRINT_LABELS = {
     "corpus": "corpus",
     "fixture_sha256": "fixture corpus (tests/fixtures/retrieval_corpus.jsonl)",
     "gold_set_sha256": "gold set (results/gold_set.jsonl)",
+    "code": "answering / judging code",
 }
 
 _REPIN_HINT = (

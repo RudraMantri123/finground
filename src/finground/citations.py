@@ -54,6 +54,17 @@ def strip_citations(text: str) -> str:
 
 
 def is_refusal(answer_text: str) -> bool:
-    """True if the answer is an abstention — canonical or in the model's own words."""
+    """True if the answer is an abstention — canonical or in the model's own words.
+
+    The canonical sentence always counts. A refusal in the model's own words
+    counts only when the answer cites nothing: an answer that opens "Not
+    applicable to the Company's operations [C2]" is a cited claim that happens
+    to start with a refusal phrase, and scoring it as an abstention would hide
+    it from the faithfulness checks.
+    """
     head = answer_text.strip().lower()[:160]
+    if _REFUSAL_PATTERNS[0] in head:
+        return True
+    if _CITATION_RE.search(answer_text):
+        return False
     return any(p in head for p in _REFUSAL_PATTERNS)
