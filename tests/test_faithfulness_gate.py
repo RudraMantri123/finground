@@ -231,9 +231,9 @@ def test_mutation_cite_a_chunk_that_was_not_retrieved_is_caught():
     r["answer"] = r["answer"].replace(f"[{first}", "[C99", 1)
     problems = gate_problems(rows)
     assert any(p.startswith("invalid_citations:") for p in problems), problems
-    assert any("citation_validity" in p for p in problems) or any("C99" in p for p in problems), (
-        problems
-    )
+    assert any("citation_validity" in p for p in problems) or any(
+        "C99" in p for p in problems
+    ), problems
 
 
 def test_mutation_change_a_number_to_one_not_in_the_chunk_is_caught():
